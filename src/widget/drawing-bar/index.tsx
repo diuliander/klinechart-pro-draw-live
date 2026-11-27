@@ -12,7 +12,8 @@
  * limitations under the License.
  */
 
-import { Component, createMemo, createSignal, onMount, onCleanup } from 'solid-js'
+import { Component, createMemo, createSignal, onMount, onCleanup, Show, For } from 'solid-js'
+import i18n from '../../i18n'
 
 import { OverlayCreate, OverlayMode } from 'klinecharts'
 
@@ -34,7 +35,17 @@ export interface DrawingBarProps {
   onLockChange: (lock: boolean) => void
   onVisibleChange: (visible: boolean) => void
   onRemoveClick: (groupId: string) => void
+  favorites: string[]
+  onToggleFavorite: (name: string) => void
+  floatingPosition: { x: number, y: number } | null
+  onFloatingPositionChange: (pos: { x: number, y: number }) => void
 }
+
+const StarIcon: Component<{ filled: boolean }> = p => (
+  <svg viewBox="0 0 24 24" width="14" height="14" class={p.filled ? 'filled' : ''}>
+    <path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.48 1.09 6.33L12 17.3l-5.69 2.99 1.09-6.33-4.6-4.48 6.36-.92z"/>
+  </svg>
+)
 
 const GROUP_ID = 'drawing_tools'
 
@@ -101,9 +112,80 @@ const DrawingBar: Component<DrawingBarProps> = props => {
 
   const modes = createMemo(() => createMagnetOptions(props.locale))
 
+  // ---- Floating toolbar with the favorite tools ----
+  const toolLabels = createMemo(() => {
+    const map: Record<string, string> = {}
+    overlays().forEach(g => g.list.forEach((d: any) => { map[d.key] = d.text }))
+    return map
+  })
+  const favoriteItems = createMemo(() => props.favorites.filter(name => toolLabels()[name] !== undefined))
+  const [activeTool, setActiveTool] = createSignal('')
+  const [floatPos, setFloatPos] = createSignal(props.floatingPosition ?? { x: 120, y: 90 })
+  let floatingRef: HTMLDivElement | undefined
+
+  const clampPos = (pos: { x: number, y: number }) => {
+    const w = floatingRef?.offsetWidth ?? 200
+    const h = floatingRef?.offsetHeight ?? 40
+    return {
+      x: Math.min(Math.max(0, pos.x), Math.max(0, window.innerWidth - w)),
+      y: Math.min(Math.max(0, pos.y), Math.max(0, window.innerHeight - h))
+    }
+  }
+
+  const startDrag = (e: PointerEvent) => {
+    e.preventDefault()
+    const start = { x: e.clientX, y: e.clientY }
+    const origin = floatPos()
+    const move = (ev: PointerEvent) => {
+      setFloatPos(clampPos({ x: origin.x + ev.clientX - start.x, y: origin.y + ev.clientY - start.y }))
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      props.onFloatingPositionChange(floatPos())
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  onMount(() => {
+    const onResize = () => setFloatPos(p => clampPos(p))
+    window.addEventListener('resize', onResize)
+    onCleanup(() => window.removeEventListener('resize', onResize))
+  })
+
   return (
     <div
       class="klinecharts-pro-drawing-bar">
+      <Show when={favoriteItems().length > 0}>
+        <div
+          ref={floatingRef}
+          class="klinecharts-pro-floating-toolbar"
+          style={{ left: `${floatPos().x}px`, top: `${floatPos().y}px` }}>
+          <span class="drag-handle" title={i18n('drag_to_move', props.locale)} onPointerDown={startDrag}>
+            <svg viewBox="0 0 8 14" width="8" height="14">
+              <circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/>
+              <circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/>
+              <circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/>
+            </svg>
+          </span>
+          <For each={favoriteItems()}>
+            {name => (
+              <span
+                class={`tool ${activeTool() === name ? 'active' : ''}`}
+                title={toolLabels()[name]}
+                onClick={() => {
+                  setActiveTool(name)
+                  setTimeout(() => setActiveTool(''), 600)
+                  props.onDrawingItemClick({ groupId: GROUP_ID, name, visible: visible(), lock: lock(), mode: mode() as OverlayMode })
+                }}
+                onContextMenu={e => { e.preventDefault(); props.onToggleFavorite(name) }}>
+                {Icon({ name }) ?? <span class="txt">{(toolLabels()[name] ?? name).slice(0, 2)}</span>}
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
       {
         overlays().map(item => (
           <div
@@ -136,13 +218,21 @@ const DrawingBar: Component<DrawingBarProps> = props => {
                   {
                     item.list.map(data => (
                       <li
+                        class="drawing-tool-item"
                         onClick={() => {
                           item.setter(data.key)
-                          props.onDrawingItemClick({ name: data.key, lock: lock(), mode: mode() as OverlayMode })
+                          props.onDrawingItemClick({ groupId: GROUP_ID, name: data.key, visible: visible(), lock: lock(), mode: mode() as OverlayMode })
                           setPopoverKey('')
                         }}>
                         <Icon name={data.key}/>
-                        <span style="padding-left:8px">{data.text}</span>
+                        <span style="padding-left:8px;flex:1">{data.text}</span>
+                        <span
+                          class={`fav-star ${props.favorites.includes(data.key) ? 'active' : ''}`}
+                          title={i18n(props.favorites.includes(data.key) ? 'remove_from_favorites' : 'add_to_favorites', props.locale)}
+                          onMouseDown={e => { e.preventDefault() }}
+                          onClick={e => { e.stopPropagation(); props.onToggleFavorite(data.key) }}>
+                          <StarIcon filled={props.favorites.includes(data.key)}/>
+                        </span>
                       </li>
                     ))
                   }

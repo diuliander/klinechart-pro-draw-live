@@ -84,7 +84,9 @@ export default class KLineChartPro implements ChartPro {
           onError={options.onError ?? (() => {})}
           onSettingsChange={options.onSettingsChange}
           onDrawingsChange={options.onDrawingsChange}
-          onLayoutClick={options.onLayoutClick}/>
+          onLayoutClick={options.onLayoutClick}
+          favoriteTools={options.favoriteTools}
+          onFavoriteToolsChange={options.onFavoriteToolsChange}/>
       ),
       this._container
     )

@@ -47,6 +47,13 @@ import TemplateModal from './widget/template-modal'
 import { ComparisonManager } from './comparison'
 import { ChartTemplateManager } from './chart-template'
 import { KeyboardShortcutManager } from './keyboard-shortcuts'
+import {
+  periodToMs, serializeOverlays, serializeOverlay, toOverlayConfig, findOverlay, getOverlayInstances, getChartStore,
+  resetAxesAuto, TRANSIENT_OVERLAY_ID, pointsKey
+} from './drawing-utils'
+import type { LoadedDrawingCache } from './drawing-utils'
+
+const DRAWING_GROUP_ID = 'drawing_tools'
 import { useReplayManager } from './widget/replay-bar/useReplayManager'
 import i18n from './i18n'
 import { useChartData, adjustFromTo } from './hooks/useChartData'
@@ -57,11 +64,13 @@ import { customRegistry } from './registry'
 
 import { SymbolInfo, Period, ChartProOptions, ChartPro } from './types'
 
-export interface ChartProComponentProps extends Required<Omit<ChartProOptions, 'container' | 'onSettingsChange' | 'onDrawingsChange' | 'onLayoutClick' | 'chartType' | 'renkoBrickSize' | 'rangeBarSize'>> {
+export interface ChartProComponentProps extends Required<Omit<ChartProOptions, 'container' | 'onSettingsChange' | 'onDrawingsChange' | 'onLayoutClick' | 'chartType' | 'renkoBrickSize' | 'rangeBarSize' | 'favoriteTools' | 'onFavoriteToolsChange'>> {
   ref: (chart: ChartPro) => void
   onSettingsChange?: (settings: any) => void
   onDrawingsChange?: (ticker: string, drawings: any[]) => void
   onLayoutClick?: () => void
+  favoriteTools?: string[]
+  onFavoriteToolsChange?: (tools: string[]) => void
   chartType?: string
   renkoBrickSize?: number
   rangeBarSize?: number
@@ -262,6 +271,8 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     initialChartType: props.chartType,
     initialRenkoBrickSize: props.renkoBrickSize,
     initialRangeBarSize: props.rangeBarSize,
+    onBeforeDataChange: () => handleBeforeDataChange(),
+    onInitialDataApplied: () => handleInitialDataApplied(),
     onDataUpdate: (data) => {
       // Evaluate alerts
       if (previousPriceRef > 0) {
@@ -318,39 +329,138 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
 
   // Keyboard shortcuts
   let shortcutManager: KeyboardShortcutManager | null = null
+  let clipboardShortcuts: KeyboardShortcutManager | null = null
+
+  // ---------------- Drawings: persistence, timeframe-independent reload, clipboard ----------------
+  // While symbol/period is switching the chart holds old overlays on new data: never save then.
+  let drawingsFrozen = false
+  let pendingDrawingReload = false
+  let freezeTimer: ReturnType<typeof setTimeout> | undefined
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  const [selectedOverlayId, setSelectedOverlayId] = createSignal('')
+  const [favoriteTools, setFavoriteTools] = createSignal<string[]>(store.getFavoriteTools() ?? props.favoriteTools ?? [])
+  let pasteCount = 0
+  const loadedDrawings: LoadedDrawingCache = new Map()
+  const cancelScheduledSave = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = undefined } }
 
   const saveDrawings = () => {
+    if (drawingsFrozen || !widget) return
     try {
-      if (!widget) return
-      // Use internal store to get all overlays (Property access)
-      const chartInstance = widget as any
-      const overlayStore = chartInstance._chartStore?.getOverlayStore?.()
-      if (overlayStore) {
-        const overlays = overlayStore.getInstances?.() || []
-        const drawings = overlays.map((o: any) => ({
-          name: o.name,
-          id: o.id,
-          groupId: o.groupId,
-          lock: o.lock,
-          visible: o.visible !== false,
-          points: o.points,
-          styles: o.styles,
-          extendData: o.extendData
-        }))
-        store.setDrawings(symbol().ticker, drawings)
-        props.onDrawingsChange?.(symbol().ticker, drawings)
-      }
+      const drawings = serializeOverlays(widget, period(), loadedDrawings)
+      store.setDrawings(symbol().ticker, drawings)
+      props.onDrawingsChange?.(symbol().ticker, drawings)
     } catch (e) {
       console.warn('[ChartPro] Failed to save drawings:', e)
     }
   }
 
+  /** Coalesces the bursts of callbacks klinecharts fires (e.g. one per removed overlay). */
+  const scheduleSaveDrawings = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => { saveTimer = undefined; saveDrawings() }, 60)
+  }
+
+  /** Recreates the saved drawings of the current symbol for the data currently loaded. */
   const loadDrawings = () => {
     if (!widget) return
-    const drawings = store.getDrawings(symbol().ticker)
-    if (drawings) {
-      drawings.forEach((d: any) => createOverlayWithMenu(d))
+    const wasFrozen = drawingsFrozen
+    drawingsFrozen = true
+    try {
+      widget.removeOverlay()
+      loadedDrawings.clear()
+      const dataList = widget.getDataList() ?? []
+      const periodMs = periodToMs(period())
+      const drawings = store.getDrawings(symbol().ticker) ?? []
+      drawings.forEach((d: any) => {
+        try {
+          const id = createOverlayWithMenu(toOverlayConfig(d, dataList, periodMs))
+          const overlay = typeof id === 'string' ? findOverlay(widget, id) : null
+          if (overlay) loadedDrawings.set(id as string, { key: pointsKey(overlay.points), points: d.points })
+        } catch (e) { console.warn('[ChartPro] bad drawing', d, e) }
+      })
+    } finally {
+      // removeOverlay() above fired onRemoved for every old drawing: those saves must not run.
+      cancelScheduledSave()
+      drawingsFrozen = wasFrozen
     }
+  }
+
+  /** Symbol or period is about to change: hide drawings until the new candles arrive. */
+  const handleBeforeDataChange = () => {
+    if (!widget) return
+    drawingsFrozen = true
+    pendingDrawingReload = false
+    setSelectedOverlayId('')
+    widget.removeOverlay()
+    cancelScheduledSave()
+    if (freezeTimer) clearTimeout(freezeTimer)
+    // Safety net: never stay frozen if the data request dies.
+    freezeTimer = setTimeout(() => { if (drawingsFrozen) finishDataChange() }, 20000)
+  }
+
+  /** New candles are in the chart: put drawings back and fit the view. */
+  const finishDataChange = () => {
+    if (freezeTimer) clearTimeout(freezeTimer)
+    pendingDrawingReload = false
+    drawingsFrozen = false
+    loadDrawings()
+    autoFitChart()
+  }
+
+  const handleInitialDataApplied = () => {
+    pendingDrawingReload = true
+    // klinecharts >= 9.8 applies data asynchronously and fires 'onDataReady';
+    // older versions apply synchronously, so also check on the next frames.
+    setTimeout(() => { if (pendingDrawingReload) finishDataChange() }, 400)
+  }
+
+  /** Auto-resize on symbol/period change: price axes back to auto scale, scroll to the latest bar. */
+  const autoFitChart = () => {
+    if (!widget) return
+    resetAxesAuto(widget)
+    widget.scrollToRealTime()
+    widget.resize()
+  }
+
+  const copySelectedDrawing = (): boolean => {
+    const id = selectedOverlayId() || styleEditorOverlayId()
+    if (!id || !widget) return false
+    const overlay = findOverlay(widget, id)
+    if (!overlay || TRANSIENT_OVERLAY_ID.test(String(overlay.id))) return false
+    const drawing = serializeOverlay(overlay, widget.getDataList() ?? [], periodToMs(period()))
+    store.setDrawingClipboard(drawing)
+    clipboardMemory = drawing
+    pasteCount = 0
+    return true
+  }
+
+  let clipboardMemory: any = null
+  const pasteDrawing = (): boolean => {
+    const drawing = clipboardMemory ?? store.getDrawingClipboard()
+    if (!drawing || !widget) return false
+    pasteCount++
+    const periodMs = periodToMs(period())
+    const shift = pasteCount * 5 * periodMs // each paste lands 5 bars to the right of the previous one
+    const clone = {
+      ...drawing,
+      id: undefined,
+      groupId: DRAWING_GROUP_ID,
+      lock: false,
+      visible: true,
+      points: (drawing.points ?? []).map((p: any) => (typeof p.timestamp === 'number' ? { ...p, timestamp: p.timestamp + shift } : p))
+    }
+    delete clone.id
+    createOverlayWithMenu(toOverlayConfig(clone, widget.getDataList() ?? [], periodMs))
+    saveDrawings()
+    return true
+  }
+
+  const toggleFavoriteTool = (name: string) => {
+    const current = favoriteTools()
+    const next = current.includes(name) ? current.filter(n => n !== name) : [...current, name]
+    setFavoriteTools(next)
+    store.setFavoriteTools(next)
+    props.onFavoriteToolsChange?.(next)
   }
 
   // Helper: create overlay with right-click context menu (prevents default delete)
@@ -367,9 +477,17 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
       },
       onSelected: (event: any) => {
         setStyleEditorOverlayId(event.overlay.id)
+        setSelectedOverlayId(event.overlay.id)
         return false
-      }
-    })
+      },
+      onDeselected: (event: any) => {
+        if (selectedOverlayId() === event.overlay.id) setSelectedOverlayId('')
+        return false
+      },
+      onDrawEnd: () => { scheduleSaveDrawings(); return false },
+      onPressedMoveEnd: () => { scheduleSaveDrawings(); return false },
+      onRemoved: () => { scheduleSaveDrawings(); return false }
+    } as any)
   }
 
   props.ref({
@@ -404,11 +522,7 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     getDrawings: (ticker: string) => store.getDrawings(ticker) ?? [],
     setDrawings: (ticker: string, drawings: any[]) => {
       store.setDrawings(ticker, drawings)
-      if (ticker === symbol().ticker) {
-        // clear existing overlays and recreate
-        widget?.removeOverlay()
-        drawings.forEach((d: any) => createOverlayWithMenu(d))
-      }
+      if (ticker === symbol().ticker) loadDrawings()
     },
     getWidget: () => widget
   })
@@ -554,27 +668,39 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     const container = (widgetRef as unknown as HTMLDivElement)?.parentElement
     if (container) {
       shortcutManager = new KeyboardShortcutManager(container as HTMLElement)
-      shortcutManager.register({ key: 'escape', description: 'Cancel overlay', callback: () => widget?.removeOverlay() })
+      // Escape cancels only the drawing in progress (the original removed every drawing)
+      shortcutManager.register({ key: 'escape', description: 'Cancel overlay', callback: () => {
+        const progress = getChartStore(widget)?.getOverlayStore?.()?._progressInstanceInfo
+        if (progress?.instance?.id) widget?.removeOverlay({ id: progress.instance.id })
+      }})
       shortcutManager.register({ key: 'delete', description: 'Delete selected overlay', callback: () => {
         const overlayId = styleEditorOverlayId()
         if (overlayId) {
           widget?.removeOverlay({ id: overlayId })
           setStyleEditorOverlayId('')
+          setSelectedOverlayId('')
           saveDrawings()
         }
       }})
     }
 
+    // --- Copy / paste drawings (document level, so it works wherever the focus is) ---
+    clipboardShortcuts = new KeyboardShortcutManager()
+    clipboardShortcuts.register({ key: 'ctrl+c', description: 'Copy selected drawing', callback: () => { copySelectedDrawing() } })
+    clipboardShortcuts.register({ key: 'ctrl+v', description: 'Paste drawing', callback: () => { pasteDrawing() } })
+
+    // --- Drawings come back only after the new candles are really in the chart ---
+    widget?.subscribeAction('onDataReady' as any, () => {
+      if (pendingDrawingReload) finishDataChange()
+    })
+
     // --- Track overlay clicks for style editor ---
     widget?.subscribeAction(ActionType.OnCandleBarClick, (data: any) => {
       // When candle is clicked, clear active overlay
       setStyleEditorOverlayId('')
-      saveDrawings()
+      setSelectedOverlayId('')
     })
 
-    widget?.subscribeAction(ActionType.OnPaneDrag, () => {
-      saveDrawings()
-    })
 
     // Initialize Comparison Manager
     comparisonManager = new ComparisonManager(widget, props.datafeed)
@@ -592,8 +718,6 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     const widgetElement = widgetRef as unknown as HTMLDivElement
     widgetElement?.addEventListener('wheel', handleWheel, { capture: true, passive: false })
 
-    loadDrawings()
-
     // Store handleWheel in widgetRef so we can remove it later
     ;(widgetRef as any)._handleWheel = handleWheel
   })
@@ -608,6 +732,7 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     }
 
     shortcutManager?.destroy()
+    clipboardShortcuts?.destroy()
     comparisonManager?.destroy()
     ;(window as any)._klineChartInstance = null
     dispose(widgetRef!)
@@ -795,12 +920,7 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
       widget?.overrideIndicator({ name, precision: s.volumePrecision }, paneId)
     })
 
-    // Clear existing overlays and load new ones for the selected symbol
-    widget.removeOverlay()
-    const drawings = store.getDrawings(s.ticker)
-    if (drawings) {
-      drawings.forEach((d: any) => createOverlayWithMenu(d))
-    }
+    // Drawings of the new symbol are recreated once its candles are loaded (finishDataChange)
 
     // Force a resize to recalculate Y-axis scales
     setTimeout(() => {
@@ -816,14 +936,9 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
     const items: OverlayItem[] = []
     try {
       // Try to access chart's internal overlay store
-      const chartInstance = widget as any
-      const overlayStore = chartInstance._chartStore?.()?.getOverlayStore?.() ?? chartInstance.getOverlayStore?.()
-      if (overlayStore) {
-        const overlays = overlayStore.getInstances?.() ?? []
-        overlays.forEach((o: any) => {
-          items.push({ id: o.id, name: o.name, visible: o.visible !== false, groupId: o.groupId, paneId: o.paneId })
-        })
-      }
+      getOverlayInstances(widget).forEach((o: any) => {
+        items.push({ id: o.id, name: o.name, visible: o.visible !== false, groupId: o.groupId, paneId: o.paneId })
+      })
     } catch {
       // Fallback: empty list
     }
@@ -972,20 +1087,18 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
                 { key: 'edit_style', label: i18n('edit_style', props.locale), icon: '🎨' },
                 { key: 'lock', label: i18n((() => {
                     try {
-                      const overlayStore = (widget as any)?._chartStore?.()?.getOverlayStore?.()
-                      const overlays = overlayStore?.getInstances?.() ?? []
-                      const o = overlays.find((ov: any) => ov.id === contextMenuOverlayId())
+                      const o = findOverlay(widget, contextMenuOverlayId())
                       return o?.lock ? 'unlock_drawing' : 'lock_drawing'
                     } catch { return 'lock_drawing' }
                   })(), props.locale), icon: (() => {
                     try {
-                      const overlayStore = (widget as any)?._chartStore?.()?.getOverlayStore?.()
-                      const overlays = overlayStore?.getInstances?.() ?? []
-                      const o = overlays.find((ov: any) => ov.id === contextMenuOverlayId())
+                      const o = findOverlay(widget, contextMenuOverlayId())
                       return o?.lock ? '🔓' : '🔒'
                     } catch { return '🔒' }
                   })() },
                 { key: 'hide', label: i18n('hide', props.locale), icon: '👁' },
+                { key: 'copy_drawing', label: `${i18n('copy_drawing', props.locale)}   Ctrl+C`, icon: '📋' },
+                { key: 'clone_drawing', label: i18n('clone_drawing', props.locale), icon: '⧉' },
                 { key: 'sep1', label: '', separator: true },
                 { key: 'delete', label: i18n('delete', props.locale), icon: '🗑', danger: true }
               ]
@@ -1007,6 +1120,12 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
           }
           onSelect={(key) => {
             const id = contextMenuOverlayId()
+            if (key === 'copy_drawing' || key === 'clone_drawing') {
+              setSelectedOverlayId(id)
+              if (copySelectedDrawing() && key === 'clone_drawing') pasteDrawing()
+              setContextMenuVisible(false)
+              return
+            }
             handleContextMenuAction({
               key,
               overlayId: id,
@@ -1036,7 +1155,7 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
         <ObjectTree
           locale={props.locale}
           overlays={overlayItems()}
-          onToggleVisibility={(id, visible) => { widget?.overrideOverlay({ id, visible }) }}
+          onToggleVisibility={(id, visible) => { widget?.overrideOverlay({ id, visible }); saveDrawings() }}
           onRemove={(id) => { widget?.removeOverlay({ id }); refreshOverlayItems() }}
           onSelect={(id) => { /* future: highlight selected overlay */ }}
           onClose={() => setObjectTreeVisible(false)}
@@ -1119,13 +1238,16 @@ const ChartProComponent: Component<ChartProComponentProps> = props => {
         <Show when={drawingBarVisible()}>
           <DrawingBar
             locale={props.locale}
+            favorites={favoriteTools()}
+            onToggleFavorite={toggleFavoriteTool}
+            floatingPosition={store.getFloatingToolbarPosition()}
+            onFloatingPositionChange={pos => store.setFloatingToolbarPosition(pos)}
             onDrawingItemClick={overlay => { 
               createOverlayWithMenu(overlay)
-              saveDrawings()
             }}
-            onModeChange={mode => { widget?.overrideOverlay({ mode: mode as OverlayMode }) }}
-            onLockChange={lock => { widget?.overrideOverlay({ lock }) }}
-            onVisibleChange={visible => { widget?.overrideOverlay({ visible }) }}
+            onModeChange={mode => { widget?.overrideOverlay({ mode: mode as OverlayMode }); saveDrawings() }}
+            onLockChange={lock => { widget?.overrideOverlay({ lock }); saveDrawings() }}
+            onVisibleChange={visible => { widget?.overrideOverlay({ visible }); saveDrawings() }}
             onRemoveClick={(groupId) => { 
               widget?.removeOverlay({ groupId })
               saveDrawings()

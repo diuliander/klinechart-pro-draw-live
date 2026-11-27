@@ -36,7 +36,7 @@ export function handleContextMenuAction(params: ContextMenuActionParams) {
       setStyleEditorOverlayId(overlayId)
       // Read current styles from the overlay instance
       try {
-        const overlayStore = (widget as any)?._chartStore?.()?.getOverlayStore?.()
+        const overlayStore = ((widget as any)?.getChartStore?.() ?? (widget as any)?._chartStore)?.getOverlayStore?.()
         const overlays = overlayStore?.getInstances?.() ?? []
         const o = overlays.find((ov: any) => ov.id === overlayId)
         const s = o?.styles ?? {}
@@ -54,15 +54,17 @@ export function handleContextMenuAction(params: ContextMenuActionParams) {
     }
     case 'lock': {
       try {
-        const overlayStore = (widget as any)?._chartStore?.()?.getOverlayStore?.()
+        const overlayStore = ((widget as any)?.getChartStore?.() ?? (widget as any)?._chartStore)?.getOverlayStore?.()
         const overlays = overlayStore?.getInstances?.() ?? []
         const o = overlays.find((ov: any) => ov.id === overlayId)
         widget?.overrideOverlay({ id: overlayId, lock: !o?.lock })
       } catch { /* ignore */ }
+      saveDrawings()
       break
     }
     case 'hide':
       widget?.overrideOverlay({ id: overlayId, visible: false })
+      saveDrawings()
       break
     case 'delete':
       widget?.removeOverlay({ id: overlayId })

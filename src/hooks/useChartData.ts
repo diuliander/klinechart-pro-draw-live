@@ -16,6 +16,10 @@ export interface UseChartDataProps {
   initialRenkoBrickSize?: number
   initialRangeBarSize?: number
   onDataUpdate?: (data: KLineData) => void
+  /** Called when symbol/period changes, before new data is requested */
+  onBeforeDataChange?: () => void
+  /** Called right after the initial data of a symbol/period was handed to the chart */
+  onInitialDataApplied?: () => void
 }
 
 export function adjustFromTo(period: Period, toTimestamp: number, count: number): [number, number] {
@@ -205,6 +209,7 @@ export function useChartData(props: UseChartDataProps) {
     }
 
     dataGeneration++
+    props.onBeforeDataChange?.()
     props.setLoading(true)
     props.setLoadingVisible(true)
     
@@ -231,6 +236,7 @@ export function useChartData(props: UseChartDataProps) {
         
         widget?.clearData()
         widget?.applyNewData(displayData, displayData.length > 0)
+        props.onInitialDataApplied?.()
         
         props.datafeed.subscribe(s, p, data => {
           if (data.close > 0) {

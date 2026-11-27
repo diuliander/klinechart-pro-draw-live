@@ -90,6 +90,10 @@ export interface ChartProOptions {
   onSettingsChange?: (settings: any) => void
   onDrawingsChange?: (ticker: string, drawings: any[]) => void
   onLayoutClick?: () => void
+  /** Initial favorite drawing tools (shown in the floating toolbar) */
+  favoriteTools?: string[]
+  /** Called whenever a drawing tool is added to / removed from favorites */
+  onFavoriteToolsChange?: (tools: string[]) => void
 }
 
 export interface ChartPro {

@@ -136,6 +136,17 @@ export class ChartStore {
     this._set('drawings', all)
   }
 
+  // --- Favorite drawing tools (floating toolbar) ---
+  getFavoriteTools (): string[] | null { return this._get<string[]>('favoriteTools') }
+  setFavoriteTools (tools: string[]): void { this._set('favoriteTools', tools) }
+
+  getFloatingToolbarPosition (): { x: number, y: number } | null { return this._get<{ x: number, y: number }>('floatingToolbarPosition') }
+  setFloatingToolbarPosition (pos: { x: number, y: number }): void { this._set('floatingToolbarPosition', pos) }
+
+  // --- Drawing clipboard (Ctrl+C / Ctrl+V) ---
+  getDrawingClipboard (): any | null { return this._get<any>('drawingClipboard') }
+  setDrawingClipboard (drawing: any): void { this._set('drawingClipboard', drawing) }
+
   // --- Chart Type ---
   getChartType (): string | null { return this._get<string>('chartType') }
   setChartType (type: string): void { this._set('chartType', type) }

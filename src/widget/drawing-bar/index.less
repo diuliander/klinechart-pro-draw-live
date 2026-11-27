@@ -99,3 +99,86 @@
     margin-top: @gap;
   }
 }
+// ---- Favorite star in the tool lists ----
+.@{prefix-cls}-drawing-bar .item .list li.drawing-tool-item {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  .fav-star {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: 12px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity .15s;
+    svg {
+      fill: none;
+      stroke: var(--klinecharts-pro-text-second-color);
+      stroke-width: 1.6;
+      &.filled {
+        fill: #F7A600;
+        stroke: #F7A600;
+      }
+    }
+    &:hover {
+      background-color: var(--klinecharts-pro-hover-background-color);
+    }
+    &.active {
+      opacity: 1;
+    }
+  }
+  &:hover .fav-star {
+    opacity: 1;
+  }
+}
+
+// ---- Floating toolbar (favorite drawing tools) ----
+.@{prefix-cls}-floating-toolbar {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 2px;
+  border-radius: 6px;
+  background-color: var(--klinecharts-pro-popover-background-color);
+  border: solid 1px var(--klinecharts-pro-border-color);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+  user-select: none;
+  .drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 32px;
+    cursor: grab;
+    fill: var(--klinecharts-pro-text-second-color);
+    opacity: .7;
+    touch-action: none;
+    &:active { cursor: grabbing; }
+  }
+  .tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--klinecharts-pro-text-second-color);
+    fill: var(--klinecharts-pro-text-second-color);
+    stroke: var(--klinecharts-pro-text-second-color);
+    .icon-overlay { width: 26px; height: 26px; }
+    .txt { font-size: 11px; font-weight: 600; }
+    &:hover { background-color: var(--klinecharts-pro-hover-background-color); }
+    &.active {
+      background-color: var(--klinecharts-pro-selected-color);
+      fill: var(--klinecharts-pro-primary-color);
+      stroke: var(--klinecharts-pro-primary-color);
+    }
+  }
+}
