@@ -1,0 +1,19 @@
+{
+  "name": "klinechartpro-tradingview-live",
+  "version": "1.0.0",
+  "description": "KLineChart Pro fed with live TradingView data (@mathieuc/tradingview)",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "@mathieuc/tradingview": "^4.1.2",
+    "express": "^4.21.2",
+    "klinecharts": "^9.8.12",
+    "ws": "^8.18.0"
+  }
+}

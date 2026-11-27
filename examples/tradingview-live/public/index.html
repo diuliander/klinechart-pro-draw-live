@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KLineChart Pro · TradingView ao vivo</title>
+  <link rel="stylesheet" href="/vendor/klinecharts-pro/klinecharts-pro.css" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #151517; font-family: system-ui, sans-serif; overflow: hidden; }
+    #chart { width: 100vw; height: 100vh; }
+    #status { position: fixed; left: 64px; bottom: 7px; z-index: 1000; font-size: 11px; color: #929AA5; pointer-events: none; }
+    #status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #888; margin-right: 5px; }
+    #status.on .dot { background: #2DC08E; }
+    #status.off .dot { background: #F92855; }
+  </style>
+</head>
+<body>
+  <div id="chart"></div>
+  <div id="status"><span class="dot"></span><span id="status-text">conectando...</span></div>
+
+  <script src="/vendor/klinecharts/klinecharts.min.js"></script>
+  <script src="/vendor/klinecharts-pro/klinecharts-pro.umd.js"></script>
+  <script src="/datafeed.js"></script>
+  <script src="/drawings-sync.js"></script>
+  <script>
+    (async () => {
+      const { PREFIX, preload, onDrawingsChange, onFavoriteToolsChange } = window.DrawingSync;
+      const datafeed = new TradingViewDatafeed();
+
+      // Símbolo: ?symbol=OANDA:XAUUSD na URL > último símbolo usado > XAUUSD
+      const urlTicker = new URLSearchParams(location.search).get('symbol');
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(`${PREFIX}:symbol`)); } catch {}
+      const symbol = await datafeed.resolveSymbol(urlTicker || saved?.ticker || 'OANDA:XAUUSD');
+      if (urlTicker) localStorage.setItem(`${PREFIX}:symbol`, JSON.stringify(symbol));
+
+      // A versão anterior gravou o idioma em inglês no navegador: passa para português.
+      if (localStorage.getItem(`${PREFIX}:locale`) === '"en-US"') localStorage.removeItem(`${PREFIX}:locale`);
+
+      const saved0 = await preload(); // desenhos e favoritos do servidor -> localStorage, antes de criar o gráfico
+
+      const chart = new klinechartspro.KLineChartPro({
+        container: document.getElementById('chart'),
+        theme: 'dark',
+        locale: 'pt-BR',
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
+        watermark: '',
+        symbol,
+        period: { multiplier: 1, timespan: 'minute', text: '1m' },
+        periods: [
+          { multiplier: 1, timespan: 'minute', text: '1m' },
+          { multiplier: 5, timespan: 'minute', text: '5m' },
+          { multiplier: 15, timespan: 'minute', text: '15m' },
+          { multiplier: 30, timespan: 'minute', text: '30m' },
+          { multiplier: 1, timespan: 'hour', text: '1H' },
+          { multiplier: 4, timespan: 'hour', text: '4H' },
+          { multiplier: 1, timespan: 'day', text: 'D' },
+          { multiplier: 1, timespan: 'week', text: 'W' },
+          { multiplier: 1, timespan: 'month', text: 'M' },
+        ],
+        mainIndicators: ['MA'],
+        subIndicators: ['VOL'],
+        datafeed,
+        // Lembra símbolo, período, indicadores, tema, alertas etc. neste navegador
+        persistence: { enabled: true, prefix: PREFIX },
+        favoriteTools: saved0.favoriteTools,
+        onDrawingsChange,       // cada desenho criado/movido/apagado -> data/drawings.json
+        onFavoriteToolsChange,  // estrelas da barra de desenho -> data/prefs.json
+      });
+
+      window.chart = chart; // acesso pelo console (F12), se quiser
+    })();
+  </script>
+</body>
+</html>
