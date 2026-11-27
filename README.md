@@ -5,8 +5,65 @@
 
 A professional-grade, TradingView-inspired charting component built on [KLineChart](https://github.com/liihuu/KLineChart), powered by **SolidJS**. Features 25 built-in drawing tools, bar replay, keyboard shortcuts, multi-chart type support, multi-symbol comparison overlays, price alerts, chart templates, and a complete custom tool API.
 
-> 🔗 **Repository**: [github.com/SiMahfud/klinechartpro](https://github.com/SiMahfud/klinechartpro)  
-> 📦 Forked from [klinecharts/pro](https://github.com/klinecharts/pro)
+> 🍴 **This is a fork of [SiMahfud/klinechartpro](https://github.com/SiMahfud/klinechartpro)** (itself forked from [klinecharts/pro](https://github.com/klinecharts/pro)) with drawing-tool improvements, a Brazilian Portuguese locale and a live TradingView example. See [What's new in this fork](#-whats-new-in-this-fork).
+
+---
+
+## 🆕 What's new in this fork
+
+| | Improvement | Details |
+|---|---|---|
+| 🐛 | **Drawings no longer stretch when the timeframe changes** | Points drawn to the right of the last candle (or left of the first) used to be stored as a bar index, which means a different amount of time on every timeframe. Points are now stored as absolute timestamps and converted back for the data currently loaded. Drawings you did not touch keep their exact position when switching back and forth. |
+| ⭐ | **Favorite tools + floating toolbar** | Hover any tool in the drawing-bar menus and click the star. Favorites appear in a floating toolbar you can drag anywhere (position is remembered). Right-click a tool in the toolbar to unfavorite it. |
+| 📋 | **Copy / paste drawings** | Select a drawing, press **Ctrl+C**, then **Ctrl+V** to clone it (each paste lands 5 bars to the right). Works across symbols. *Copy* and *Clone* were also added to the drawing context menu. |
+| 📐 | **Auto-fit on symbol/period change** | Price axes go back to automatic scaling (even after a manual axis drag) and the chart scrolls to the latest bar. |
+| 💾 | **Reliable drawing persistence** | Drawings are saved when a drawing is finished, dragged, removed, locked, hidden or restyled. Upstream saved when a tool was *picked* (before drawing) and not after drags. Drawings are recreated only after the new candles are applied (klinecharts ≥ 9.8 applies data asynchronously). |
+| ⎋ | **Escape is safe** | Escape now cancels only the drawing in progress. Upstream removed **every** drawing on the chart. |
+| 🇧🇷 | **Brazilian Portuguese locale** | `locale: 'pt-BR'` (menus, tools, settings). |
+| 🔧 | **Fresh clones build** | Upstream depends on a local `pine-to-kline` folder that is not committed; this fork uses the published [`@simahfud/pine-to-kline`](https://www.npmjs.com/package/@simahfud/pine-to-kline) package, so `npm install && npm run build-core` works from a clean clone. |
+| 🔌 | **Live TradingView example** | [`examples/tradingview-live`](examples/tradingview-live): Node server with real-time candles over WebSocket, symbol search and drawings saved to `data/drawings.json`. |
+
+<p align="center"><img src="docs/fork/drawings-timeframe.png" width="820" alt="Same drawing on 1m, 5m and back on 1m; floating favorites toolbar; clones pasted with Ctrl+V"><br>
+<sub>Same drawing on 1m → 5m → back to 1m (top row, bottom left) and two clones pasted with Ctrl+V (bottom right). The floating favorites toolbar is at the top left. Simulated data.</sub></p>
+
+Smaller fixes: the trash button now also removes drawings created from the tool submenus, and the context menu / object tree work with klinecharts 9.8 (`getChartStore`).
+
+### New options
+
+```ts
+new KLineChartPro({
+  // ...
+  locale: 'pt-BR',
+  favoriteTools: ['segment', 'rect'],              // initial favorites (floating toolbar)
+  onFavoriteToolsChange: (tools) => { /* save */ },
+  onDrawingsChange: (ticker, drawings) => { /* save, e.g. to your server */ },
+})
+```
+
+Drawings passed to `onDrawingsChange` / `setDrawings` use absolute timestamps in every point, so they can be stored and restored on any timeframe.
+
+### Quick start (this fork)
+
+```bash
+git clone https://github.com/YOUR_USERNAME/klinechartpro.git
+cd klinechartpro
+npm install
+npm run build-core        # dist/klinecharts-pro.umd.js, .js and .css
+
+# live TradingView example
+cd examples/tradingview-live
+npm install
+npm start                 # http://localhost:3000
+```
+
+### Modifications notice
+
+This fork is distributed under the same [Apache License 2.0](LICENSE) as the original project.
+Changes relative to upstream commit [`d875d1c`](https://github.com/SiMahfud/klinechartpro/commit/d875d1c) are listed above and in the git history
+(main files: `src/drawing-utils.ts` (new), `src/ChartProComponent.tsx`, `src/hooks/useChartData.ts`,
+`src/widget/drawing-bar/*`, `src/store.ts`, `src/i18n/*`).
+
+The rest of this README is the original documentation.
 
 ---
 
@@ -15,7 +72,7 @@ A professional-grade, TradingView-inspired charting component built on [KLineCha
 ### Core
 - 📊 Built on KLineChart with SolidJS rendering
 - 🎨 Light & Dark themes with CSS custom properties
-- 🌐 5 locales: Chinese, English, Indonesian, Japanese, Korean
+- 🌐 6 locales: Chinese, English, Indonesian, Japanese, Korean, Brazilian Portuguese
 - 💾 Data persistence via localStorage (symbols, periods, indicators, drawings)
 - 🔔 Price alert system with browser notifications
 - 📈 Multi-symbol comparison mode
