@@ -10,7 +10,6 @@
   "save": "保存",
   "confirm": "确定",
   "cancel": "取消",
-
   "ma": "MA(移动平均线)",
   "ema": "EMA(指数平滑移动平均线)",
   "sma": "SMA",
@@ -48,7 +47,6 @@
   "absorption_sensitivity": "灵敏度（1=高，3=低）",
   "absorption_show_bubbles": "显示气泡（1=是，0=否）",
   "absorption_show_bg": "显示背景（1=是，0=否）",
-
   "utc": "世界统一时间",
   "honolulu": "(UTC-10) 檀香山",
   "juneau": "(UTC-8) 朱诺",
@@ -67,7 +65,6 @@
   "tokyo": "(UTC+9) 东京",
   "sydney": "(UTC+10) 悉尼",
   "norfolk": "(UTC+12) 诺福克岛",
-
   "horizontal_straight_line": "水平直线",
   "horizontal_ray_line": "水平射线",
   "horizontal_segment": "水平线段",
@@ -98,10 +95,8 @@
   "any_waves": "任意浪",
   "abcd": "ABCD形态",
   "xabcd": "XABCD形态",
-
   "weak_magnet": "弱磁模式",
   "strong_magnet": "强磁模式",
-
   "symbol_search": "商品搜索",
   "symbol_code": "商品代码",
   "params_1": "参数1",
@@ -111,7 +106,6 @@
   "params_5": "参数5",
   "period": "周期",
   "standard_deviation": "标准差",
-
   "candle_type": "蜡烛图类型",
   "candle_solid": "蜡烛图",
   "candle_stroke": "空心蜡烛",
@@ -126,7 +120,6 @@
   "range_size": "幅度大小",
   "auto": "自动",
   "chart_type_settings": "图表类型设置",
-  
   "last_price_show": "最新价显示",
   "high_price_show": "最高价显示",
   "low_price_show": "最低价显示",
@@ -199,5 +192,10 @@
   "remove_all_drawings": "删除所有绘图",
   "replay_select_hint": "点击蜡烛设置回放起点",
   "goto_date": "跳转日期",
-  "go_to_latest": "跳转最新"
+  "go_to_latest": "跳转最新",
+  "add_to_favorites": "添加到收藏",
+  "remove_from_favorites": "从收藏中移除",
+  "drag_to_move": "拖动以移动",
+  "copy_drawing": "复制",
+  "clone_drawing": "克隆"
 }

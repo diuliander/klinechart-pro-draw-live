@@ -192,5 +192,10 @@
   "remove_all_drawings": "すべての描画を削除",
   "replay_select_hint": "キャンドルをクリックしてリプレイ開始点を設定",
   "goto_date": "日付に移動",
-  "go_to_latest": "最新に移動"
+  "go_to_latest": "最新に移動",
+  "add_to_favorites": "お気に入りに追加",
+  "remove_from_favorites": "お気に入りから削除",
+  "drag_to_move": "ドラッグして移動",
+  "copy_drawing": "コピー",
+  "clone_drawing": "複製"
 }

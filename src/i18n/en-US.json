@@ -192,5 +192,10 @@
   "lock_drawing": "Lock",
   "unlock_drawing": "Unlock",
   "remove_all_drawings": "Remove All Drawings",
-  "go_to_latest": "Go to Latest"
+  "go_to_latest": "Go to Latest",
+  "add_to_favorites": "Add to favorites",
+  "remove_from_favorites": "Remove from favorites",
+  "drag_to_move": "Drag to move",
+  "copy_drawing": "Copy",
+  "clone_drawing": "Clone"
 }

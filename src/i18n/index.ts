@@ -17,13 +17,15 @@ import enUS from './en-US.json'
 import idID from './id-ID.json'
 import jaJP from './ja-JP.json'
 import koKR from './ko-KR.json'
+import ptBR from './pt-BR.json'
 
 const locales: Record<string, Record<string, string>> = {
   'zh-CN': zhCN,
   'en-US': enUS,
   'id-ID': idID,
   'ja-JP': jaJP,
-  'ko-KR': koKR
+  'ko-KR': koKR,
+  'pt-BR': ptBR
 }
 
 export function load (key: string, ls: Record<string, string>): void {

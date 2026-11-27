@@ -192,5 +192,10 @@
   "lock_drawing": "Kunci",
   "unlock_drawing": "Buka Kunci",
   "remove_all_drawings": "Hapus Semua Gambar",
-  "go_to_latest": "Ke Candle Terakhir"
+  "go_to_latest": "Ke Candle Terakhir",
+  "add_to_favorites": "Tambah ke favorit",
+  "remove_from_favorites": "Hapus dari favorit",
+  "drag_to_move": "Seret untuk memindahkan",
+  "copy_drawing": "Salin",
+  "clone_drawing": "Duplikat"
 }
