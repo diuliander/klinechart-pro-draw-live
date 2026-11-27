@@ -1,8 +1,8 @@
-# Example: KLineChart Pro with live TradingView data
+# Example: KLineChart Pro Draw Live with live TradingView data
 
 A small Node.js server that pulls candles from TradingView with
-[`@mathieuc/tradingview`](https://github.com/Mathieu2301/TradingView-API) and feeds this
-fork of KLineChart Pro in the browser.
+[`@mathieuc/tradingview`](https://github.com/Mathieu2301/TradingView-API) and feeds
+KLineChart Pro Draw Live in the browser.
 
 - **History**: `GET /api/history` (scrolling left loads older candles)
 - **Real time**: WebSocket `/ws` (one stream per symbol/timeframe, shared between tabs, auto-reconnect)

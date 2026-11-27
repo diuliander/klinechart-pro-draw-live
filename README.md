@@ -1,11 +1,11 @@
-# KLineChart Pro
+# KLineChart Pro Draw Live
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![KLineChart](https://img.shields.io/badge/based%20on-KLineChart-orange)](https://github.com/liihuu/KLineChart)
 
 A professional-grade, TradingView-inspired charting component built on [KLineChart](https://github.com/liihuu/KLineChart), powered by **SolidJS**. Features 25 built-in drawing tools, bar replay, keyboard shortcuts, multi-chart type support, multi-symbol comparison overlays, price alerts, chart templates, and a complete custom tool API.
 
-> 🍴 **This is a fork of [SiMahfud/klinechartpro](https://github.com/SiMahfud/klinechartpro)** (itself forked from [klinecharts/pro](https://github.com/klinecharts/pro)) with drawing-tool improvements, a Brazilian Portuguese locale and a live TradingView example. See [What's new in this fork](#-whats-new-in-this-fork).
+> 🍴 **KLineChart Pro Draw Live is a fork of [SiMahfud/klinechartpro](https://github.com/SiMahfud/klinechartpro)** (itself forked from [klinecharts/pro](https://github.com/klinecharts/pro)) with drawing-tool improvements, a Brazilian Portuguese locale and a live TradingView example. See [What's new in this fork](#-whats-new-in-this-fork).
 
 ---
 
@@ -45,8 +45,8 @@ Drawings passed to `onDrawingsChange` / `setDrawings` use absolute timestamps in
 ### Quick start (this fork)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/klinechartpro.git
-cd klinechartpro
+git clone https://github.com/YOUR_USERNAME/klinechart-pro-draw-live.git
+cd klinechart-pro-draw-live
 npm install
 npm run build-core        # dist/klinecharts-pro.umd.js, .js and .css
 
@@ -58,7 +58,7 @@ npm start                 # http://localhost:3000
 
 ### Modifications notice
 
-This fork is distributed under the same [Apache License 2.0](LICENSE) as the original project.
+KLineChart Pro Draw Live is distributed under the same [Apache License 2.0](LICENSE) as the original project.
 Changes relative to upstream commit [`d875d1c`](https://github.com/SiMahfud/klinechartpro/commit/d875d1c) are listed above and in the git history
 (main files: `src/drawing-utils.ts` (new), `src/ChartProComponent.tsx`, `src/hooks/useChartData.ts`,
 `src/widget/drawing-bar/*`, `src/store.ts`, `src/i18n/*`).

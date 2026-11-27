@@ -1,5 +1,5 @@
 {
-  "name": "klinechartpro-tradingview-live",
+  "name": "klinechart-pro-draw-live-example",
   "version": "1.0.0",
   "description": "KLineChart Pro fed with live TradingView data (@mathieuc/tradingview)",
   "type": "module",
