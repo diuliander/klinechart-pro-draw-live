@@ -45,7 +45,7 @@ Drawings passed to `onDrawingsChange` / `setDrawings` use absolute timestamps in
 ### Quick start (this fork)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/klinechart-pro-draw-live.git
+git clone https://github.com/diuliander/klinechart-pro-draw-live.git
 cd klinechart-pro-draw-live
 npm install
 npm run build-core        # dist/klinecharts-pro.umd.js, .js and .css

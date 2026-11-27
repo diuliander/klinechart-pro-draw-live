@@ -13,11 +13,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/YOUR_USERNAME/klinechart-pro-draw-live.git"
+    "url": "https://github.com/diuliander/klinechart-pro-draw-live.git"
   },
-  "homepage": "https://github.com/YOUR_USERNAME/klinechart-pro-draw-live#readme",
+  "homepage": "https://github.com/diuliander/klinechart-pro-draw-live#readme",
   "bugs": {
-    "url": "https://github.com/YOUR_USERNAME/klinechart-pro-draw-live/issues"
+    "url": "https://github.com/diuliander/klinechart-pro-draw-live/issues"
   },
   "keywords": [
     "klinecharts",
