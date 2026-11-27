@@ -66,7 +66,7 @@
     "vitest": "^0.28.4"
   },
   "dependencies": {
-    "@simahfud/pine-to-kline": "file:pine-to-kline",
+    "@simahfud/pine-to-kline": "^0.1.4",
     "lodash": "^4.17.21",
     "pinets": "^0.9.15",
     "solid-js": "^1.6.11"
